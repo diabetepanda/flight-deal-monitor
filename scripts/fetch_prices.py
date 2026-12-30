@@ -69,7 +69,8 @@ def http_get_json(url, params, timeout=60):
             raise FetchError("額度不足", "quota")
         if "no results" in low or "hasn't returned" in low or "no flights" in low:
             raise FetchError("查無航班", "no_results")
-        raise FetchError("API 錯誤：" + msg[:120], "other")
+        # Never echo raw API messages: they could contain request details.
+        raise FetchError("API 錯誤（未分類）", "other")
     return data
 
 
