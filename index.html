@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>特價機票監控｜深夜航班看板（第一階段樣稿）</title>
+<style>
+  :root{
+    --bg:#050a14; --panel:#0a1220; --panel2:#0d1728; --line:#1c2c47;
+    --amber:#ffb627; --amber-dim:#c98a12; --green:#39ff8e; --red:#ff6b5e;
+    --text:#eef3fb; --muted:#9db1cc; --mono:"SF Mono","JetBrains Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(1200px 600px at 70% -10%,#10203c 0,var(--bg) 55%);color:var(--text);
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;min-height:100vh}
+  header{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line)}
+  header h1{font-size:22px;letter-spacing:.08em}
+  header h1 .amber{color:var(--amber)}
+  .badge{font-family:var(--mono);font-size:12px;color:#0a0f18;background:var(--amber);
+    padding:3px 10px;border-radius:999px;font-weight:700}
+  .clock{margin-left:auto;font-family:var(--mono);color:var(--muted);font-size:14px}
+  .clock b{color:var(--amber);font-weight:600}
+  main{display:grid;grid-template-columns:264px minmax(0,1fr) 348px;gap:18px;
+    max-width:1440px;margin:0 auto;padding:18px 24px 32px;align-items:start}
+  .panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+    border-radius:14px;padding:18px}
+  .panel h2{font-size:13px;letter-spacing:.22em;color:var(--muted);margin-bottom:14px;font-weight:600}
+  .sample{font-size:11px;color:var(--amber);border:1px solid var(--amber-dim);
+    border-radius:4px;padding:1px 6px;margin-left:8px;letter-spacing:.1em;vertical-align:2px}
+  /* 左欄 */
+  .route-item{display:block;width:100%;text-align:left;background:#0a1526;border:1px solid var(--line);
+    border-radius:10px;padding:12px 14px;margin-bottom:10px;color:var(--text);cursor:pointer;
+    transition:border-color .18s,box-shadow .18s}
+  .route-item:hover,.route-item.active{border-color:var(--amber);box-shadow:0 0 14px rgba(255,182,39,.25)}
+  .route-item .codes{font-family:var(--mono);font-size:18px;font-weight:700}
+  .route-item .codes .arrow{color:var(--amber)}
+  .route-item .meta{display:flex;justify-content:space-between;margin-top:6px;font-size:13px;color:var(--muted)}
+  .route-item .price{font-family:var(--mono);color:var(--text)}
+  .down{color:var(--green)} .up{color:var(--red)}
+  form label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+  form input{width:100%;background:#060d1a;border:1px solid var(--line);border-radius:8px;
+    color:var(--text);padding:9px 11px;font-size:15px;font-family:var(--mono)}
+  form input:focus{outline:2px solid var(--amber);outline-offset:1px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button.primary{width:100%;margin-top:16px;background:var(--amber);color:#14100a;border:0;
+    border-radius:9px;padding:11px;font-size:15px;font-weight:700;cursor:pointer}
+  button.primary:hover{filter:brightness(1.08)}
+  .quota{margin-top:20px;border-top:1px dashed var(--line);padding-top:16px}
+  .quota .big{font-family:var(--mono);font-size:30px;color:var(--amber)}
+  .quota .big small{font-size:15px;color:var(--muted)}
+  .bar{height:8px;background:#12203a;border-radius:99px;margin:10px 0;overflow:hidden}
+  .bar i{display:block;height:100%;width:85.6%;background:linear-gradient(90deg,var(--amber-dim),var(--amber))}
+  .quota p{font-size:13px;color:var(--muted);line-height:1.7}
+  /* 中間地圖 */
+  .map-wrap{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(700px 320px at 62% 30%,#0e1e3a,#060d1a 70%)}
+  .map-wrap svg{display:block;width:100%;height:auto}
+  .land{fill:#16283f;stroke:#27456b;stroke-width:1}
+  .arc{fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;
+    filter:drop-shadow(0 0 6px rgba(255,182,39,.8));opacity:.75;transition:opacity .18s,stroke-width .18s}
+  .arc.hot{opacity:1;stroke-width:3.4}
+  .arc.green{stroke:var(--green);filter:drop-shadow(0 0 6px rgba(57,255,142,.8))}
+  .dot{fill:var(--amber)} .dot.green{fill:var(--green)}
+  .map-label{font-family:var(--mono);font-size:15px;font-weight:700;fill:var(--text)}
+  .map-tag{position:absolute;left:14px;top:12px;font-size:13px;color:var(--muted);letter-spacing:.18em}
+  /* 登機證卡片 */
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  .ticket{position:relative;display:flex;background:linear-gradient(180deg,#0e1a2e,#0a1322);
+    border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;
+    transition:border-color .18s,box-shadow .18s;text-align:left;color:var(--text);width:100%}
+  .ticket:hover,.ticket.active{border-color:var(--amber);box-shadow:0 0 18px rgba(255,182,39,.28)}
+  .ticket.deal{border-color:rgba(57,255,142,.65);box-shadow:0 0 22px rgba(57,255,142,.30)}
+  .ticket .body{flex:1;padding:18px;min-width:0}
+  .ticket .codes{font-family:var(--mono);font-size:34px;font-weight:800;letter-spacing:.02em}
+  .ticket .codes .arrow{color:var(--amber)}
+  .ticket .city{color:var(--muted);font-size:14px;margin-top:2px}
+  .ticket .facts{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--muted)}
+  .ticket .facts b{display:block;color:var(--text);font-size:14px;margin-top:2px;font-weight:600}
+  .stub{width:132px;flex:none;border-left:2px dashed #2a4166;padding:18px 14px;
+    display:flex;flex-direction:column;justify-content:center;align-items:flex-end;text-align:right;
+    background:rgba(255,182,39,.04)}
+  .stub .cap{font-size:11px;letter-spacing:.2em;color:var(--muted)}
+  .stub .amount{font-family:var(--mono);font-size:25px;font-weight:800;color:var(--amber);margin:4px 0}
+  .ticket.deal .stub .amount{color:var(--green)}
+  .stub .delta{font-family:var(--mono);font-size:13px}
+  .stamp{position:absolute;right:146px;top:14px;transform:rotate(-9deg);
+    border:2.5px solid var(--green);color:var(--green);border-radius:8px;
+    padding:3px 12px;font-weight:800;letter-spacing:.18em;font-size:16px;
+    text-shadow:0 0 10px rgba(57,255,142,.7);box-shadow:0 0 14px rgba(57,255,142,.35) inset}
+  .flap{display:inline-block;animation:flap .45s ease}
+  @keyframes flap{0%{transform:rotateX(88deg);opacity:.2}100%{transform:rotateX(0);opacity:1}}
+  /* 右欄 */
+  .target-line{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .target-line .route{font-family:var(--mono);font-size:20px;font-weight:700}
+  .target-line .target{color:var(--muted);font-size:13px}
+  .target-line .target b{font-family:var(--mono);color:var(--amber);font-size:16px}
+  .chart{width:100%;height:auto;display:block}
+  .trend{fill:none;stroke:var(--amber);stroke-width:2.6;stroke-linejoin:round;
+    filter:drop-shadow(0 0 6px rgba(255,182,39,.75))}
+  .trend.down-trend{stroke:var(--green);filter:drop-shadow(0 0 6px rgba(57,255,142,.75))}
+  .target-dash{stroke:var(--green);stroke-width:1.6;stroke-dasharray:6 5;opacity:.85}
+  .axis{font-family:var(--mono);font-size:11px;fill:var(--muted)}
+  table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
+  th{color:var(--muted);font-weight:600;text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:12px;letter-spacing:.12em}
+  td{padding:10px 6px;border-bottom:1px solid #14233c}
+  td.num,th.num{text-align:right;font-family:var(--mono)}
+  tr.best td{color:var(--green);font-weight:700}
+  .note{font-size:13px;color:var(--muted);line-height:1.75;margin-top:14px}
+  .note b{color:var(--amber)}
+  footer{max-width:1440px;margin:0 auto;padding:0 24px 28px;color:var(--muted);font-size:13px;line-height:1.8}
+  @media (max-width:1100px){main{grid-template-columns:230px minmax(0,1fr) 300px}}
+  @media (max-width:860px){
+    main{grid-template-columns:1fr;padding:14px}
+    .cards{grid-template-columns:1fr}
+    .ticket .codes{font-size:28px}
+    .stamp{right:140px}
+    header{flex-wrap:wrap}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>特價機票<span class="amber">監控</span></h1>
+  <span class="badge">第一階段・視覺樣稿</span>
+  <div class="clock">台北時間 <b id="clock">--:--:--</b>　所有價格皆為範例</div>
+</header>
+
+<main>
+  <!-- 左欄 -->
+  <aside class="panel" aria-label="航線清單與新增航線">
+    <h2>追蹤航線<span class="sample">範例</span></h2>
+    <div id="routeList"></div>
+
+    <h2 style="margin-top:22px">新增航線<span class="sample">範例</span></h2>
+    <form id="addForm">
+      <div class="row2">
+        <div><label for="from">出發地</label><input id="from" value="TPE" maxlength="3"></div>
+        <div><label for="to">目的地</label><input id="to" placeholder="NRT" maxlength="3"></div>
+      </div>
+      <div class="row2">
+        <div><label for="depart">去程日期</label><input id="depart" type="date"></div>
+        <div><label for="ret">回程日期</label><input id="ret" type="date"></div>
+      </div>
+      <label for="target">目標價（TWD）</label>
+      <input id="target" type="number" min="0" step="100" placeholder="9000">
+      <button class="primary" type="submit">加入追蹤（範例）</button>
+    </form>
+
+    <div class="quota">
+      <h2>本月剩餘查詢次數<span class="sample">範例</span></h2>
+      <div class="big">214<small> / 250 次</small></div>
+      <div class="bar"><i></i></div>
+      <p>每日固定查詢 2 航線 × 3 市場，31 天共 186 次；剩餘額度留給點查訂票選項、幣別驗證與重試。用完就停，不超支。</p>
+    </div>
+  </aside>
+
+  <!-- 中間 -->
+  <section aria-label="航線地圖與登機證卡片">
+    <div class="map-wrap">
+      <div class="map-tag">追蹤航線・範例</div>
+      <svg viewBox="0 0 900 420" role="img" aria-label="世界地圖範例，標出 TPE 到 NRT 與 TPE 到 BKK 兩條航線">
+        <!-- 簡化大陸輪廓（樣稿示意） -->
+        <path class="land" d="M60 90 L210 60 L300 95 L285 170 L220 230 L170 300 L140 240 L95 190 L55 150 Z"/>
+        <path class="land" d="M400 80 L560 55 L700 80 L760 140 L720 230 L640 300 L580 240 L520 260 L470 200 L410 160 Z"/>
+        <path class="land" d="M690 300 L790 285 L840 330 L800 385 L715 375 Z"/>
+        <path class="land" d="M330 180 L410 175 L440 250 L400 330 L355 300 L330 240 Z"/>
+        <!-- 航線弧線 -->
+        <path id="arc-NRT" class="arc green" d="M640 205 Q700 120 758 150"/>
+        <path id="arc-BKK" class="arc" d="M640 205 Q585 235 552 262"/>
+        <circle class="dot" cx="640" cy="205" r="5"/>
+        <circle class="dot green" cx="758" cy="150" r="5"/>
+        <circle class="dot" cx="552" cy="262" r="5"/>
+        <text class="map-label" x="600" y="232">TPE</text>
+        <text class="map-label" x="742" y="132">NRT</text>
+        <text class="map-label" x="520" y="292">BKK</text>
+      </svg>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <!-- 右欄 -->
+  <aside class="panel" aria-label="價格走勢與市場比價">
+    <h2>價格走勢・三市場比價<span class="sample">範例</span></h2>
+    <div class="target-line">
+      <span class="route" id="detailRoute">TPE → NRT</span>
+      <span class="target">目標價 <b id="detailTarget">NT$9,000</b></span>
+    </div>
+    <svg class="chart" viewBox="0 0 320 170" role="img" aria-label="價格走勢圖範例">
+      <line class="target-dash" id="targetLine" x1="34" x2="308" y1="118" y2="118"/>
+      <text class="axis" id="targetLabel" x="36" y="112">目標價（範例）</text>
+      <polyline class="trend down-trend" id="trendLine" points=""/>
+      <text class="axis" x="34" y="164">30 天前</text>
+      <text class="axis" x="272" y="164">今天</text>
+    </svg>
+    <table aria-label="三個市場比價表（範例）">
+      <thead><tr><th>市場</th><th class="num">價格（TWD）</th><th class="num">與目標價</th></tr></thead>
+      <tbody id="marketRows"></tbody>
+    </table>
+    <p class="note" id="detailNote"></p>
+    <p class="note">訂票選項採「<b>點了才查</b>」：查之前會先提示用掉幾次額度。三市場先試 <b>currency=TWD</b> 直接取台幣價；與當地幣別落差明顯時會另外告知。</p>
+  </aside>
+</main>
+
+<footer>
+  第一階段只做畫面，全部資料為範例，尚未接 SerpApi 查價、未設定時追蹤。
+  第二階段：新增航線後用 SerpApi google_flights 以 gl=tw／jp／th 查價；
+  第三階段：每天查一次、存歷史價格、低於目標價通知。查不到就顯示錯誤，不編造價格。
+</footer>
+
+<script>
+const routes = [
+  { id:"NRT", from:"TPE", to:"NRT", city:"台北桃園 → 東京成田", dates:"範例 2027-03-05 ～ 03-09",
+    airline:"範例航空", stops:"直飛", duration:"3 小時 35 分", price:8680, target:9000, delta:-420,
+    history:[11200,10900,11150,10600,10400,10100,9900,9750,9600,9450,9300,9150,9020,8840,8680],
+    markets:[["台灣 tw",8680],["日本 jp",8890],["泰國 th",9120]] },
+  { id:"BKK", from:"TPE", to:"BKK", city:"台北桃園 → 曼谷", dates:"範例 2027-04-10 ～ 04-14",
+    airline:"範例航空", stops:"直飛", duration:"3 小時 55 分", price:6120, target:5500, delta:260,
+    history:[5400,5520,5480,5610,5700,5650,5780,5850,5800,5920,5980,6050,6010,6080,6120],
+    markets:[["台灣 tw",6120],["日本 jp",6340],["泰國 th",5980]] }
+];
+const fmt = n => "NT$" + n.toLocaleString("zh-TW");
+let selected = "NRT";
+
+function renderList(){
+  document.getElementById("routeList").innerHTML = routes.map(r => `
+    <button class="route-item ${r.id===selected?'active':''}" data-route="${r.id}">
+      <span class="codes">${r.from} <span class="arrow">→</span> ${r.to}</span>
+      <span class="meta"><span class="price">${fmt(r.price)}（範例）</span>
+      <span class="${r.delta<0?'down':'up'}">${r.delta<0?'▼':'▲'} ${Math.abs(r.delta).toLocaleString()}</span></span>
+    </button>`).join("");
+}
+function renderCards(){
+  document.getElementById("cards").innerHTML = routes.map(r => `
+    <button class="ticket ${r.price<=r.target?'deal':''} ${r.id===selected?'active':''}" data-route="${r.id}">
+      ${r.price<=r.target ? '<span class="stamp">可以買了</span>' : ''}
+      <span class="body">
+        <span class="codes">${r.from} <span class="arrow">→</span> ${r.to}</span>
+        <span class="city" style="display:block">${r.city}・範例</span>
+        <span class="facts">
+          <span>日期<b>${r.dates}</b></span>
+          <span>航空公司<b>${r.airline}</b></span>
+          <span>轉機<b>${r.stops}</b></span>
+          <span>飛行時間<b>${r.duration}</b></span>
+        </span>
+      </span>
+      <span class="stub">
+        <span class="cap">目前價格・範例</span>
+        <span class="amount" data-amount="${r.id}">${fmt(r.price)}</span>
+        <span class="delta ${r.delta<0?'down':'up'}">${r.delta<0?'▼ 降':'▲ 漲'} ${Math.abs(r.delta).toLocaleString()}</span>
+        <span class="cap" style="margin-top:8px">目標 ${fmt(r.target)}</span>
+      </span>
+    </button>`).join("");
+}
+function renderDetail(){
+  const r = routes.find(x => x.id===selected);
+  document.getElementById("detailRoute").textContent = `${r.from} → ${r.to}`;
+  document.getElementById("detailTarget").textContent = fmt(r.target);
+  const min = Math.min(...r.history, r.target) * 0.96;
+  const max = Math.max(...r.history, r.target) * 1.03;
+  const X = i => 34 + i * (274 / (r.history.length - 1));
+  const Y = v => 140 - (v - min) / (max - min) * 118;
+  const line = document.getElementById("trendLine");
+  line.setAttribute("points", r.history.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" "));
+  line.classList.toggle("down-trend", r.history[r.history.length-1] < r.history[0]);
+  const ty = Y(r.target);
+  const tl = document.getElementById("targetLine");
+  tl.setAttribute("y1", ty); tl.setAttribute("y2", ty);
+  document.getElementById("targetLabel").setAttribute("y", ty - 6);
+  const best = Math.min(...r.markets.map(m=>m[1]));
+  document.getElementById("marketRows").innerHTML = r.markets.map(([name,price]) => `
+    <tr class="${price===best?'best':''}"><td>${name}（範例）</td>
+    <td class="num">${fmt(price)}</td>
+    <td class="num ${price<=r.target?'down':'up'}">${price<=r.target?'低':'高'} ${Math.abs(price-r.target).toLocaleString()}</td></tr>`).join("");
+  document.getElementById("detailNote").innerHTML = r.price <= r.target
+    ? `範例判讀：目前 <b>${fmt(r.price)}</b>，已低於目標價 ${fmt(r.target)}，可以考慮下手；訂票選項點了才查，會先提示額度。`
+    : `範例判讀：目前 <b>${fmt(r.price)}</b>，還高於目標價 ${fmt(r.target)}，先繼續追蹤，不用急。`;
+}
+function select(id){
+  selected = id;
+  renderList(); renderCards(); renderDetail(); bindHover();
+  document.querySelectorAll(".arc").forEach(a => a.classList.toggle("hot", a.id === "arc-" + id));
+}
+function bindHover(){
+  document.querySelectorAll("[data-route]").forEach(el => {
+    el.addEventListener("click", () => select(el.dataset.route));
+    el.addEventListener("mouseenter", () =>
+      document.getElementById("arc-" + el.dataset.route)?.classList.add("hot"));
+    el.addEventListener("mouseleave", () => {
+      if (el.dataset.route !== selected)
+        document.getElementById("arc-" + el.dataset.route)?.classList.remove("hot");
+    });
+  });
+}
+document.getElementById("addForm").addEventListener("submit", e => {
+  e.preventDefault();
+  alert("第一階段是視覺樣稿，新增航線會在第二階段接上查價後啟用。（範例）");
+});
+function tick(){
+  document.getElementById("clock").textContent =
+    new Date().toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"});
+}
+setInterval(tick,1000); tick();
+select("NRT");
+</script>
+</body>
+</html>
