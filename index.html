@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>特價機票監控｜深夜航班看板（第一階段樣稿）</title>
+<title>特價機票監控｜深夜航班看板</title>
 <style>
   :root{
     --bg:#050a14; --panel:#0a1220; --panel2:#0d1728; --line:#1c2c47;
@@ -124,17 +124,18 @@
 <body>
 <header>
   <h1>特價機票<span class="amber">監控</span></h1>
-  <span class="badge">第一階段・視覺樣稿</span>
-  <div class="clock">台北時間 <b id="clock">--:--:--</b>　所有價格皆為範例</div>
+  <span class="badge">第二階段・每日查價</span>
+  <div class="clock">台北時間 <b id="clock">--:--:--</b>　<span id="freshness">載入資料中…</span></div>
 </header>
+<div id="statusBanner" style="max-width:1440px;margin:14px auto 0;padding:0 24px"></div>
 
 <main>
   <!-- 左欄 -->
   <aside class="panel" aria-label="航線清單與新增航線">
-    <h2>追蹤航線<span class="sample">範例</span></h2>
+    <h2>追蹤航線</h2>
     <div id="routeList"></div>
 
-    <h2 style="margin-top:22px">新增航線<span class="sample">範例</span></h2>
+    <h2 style="margin-top:22px">新增航線（改設定檔）</h2>
     <form id="addForm">
       <div class="row2">
         <div><label for="from">出發地</label><input id="from" value="TPE" maxlength="3"></div>
@@ -146,32 +147,34 @@
       </div>
       <label for="target">目標價（TWD）</label>
       <input id="target" type="number" min="0" step="100" placeholder="9000">
-      <button class="primary" type="submit">加入追蹤（範例）</button>
+      <button class="primary" type="submit">產生設定片段</button>
+      <p class="note">靜態網站不能直接寫入設定。把產生的片段加進 <b>config/routes.json</b> 並 push，隔天 08:30 排程生效。</p>
+      <pre id="snippet" style="white-space:pre-wrap;font-family:var(--mono);font-size:12px;color:var(--amber);margin-top:10px"></pre>
     </form>
 
     <div class="quota">
-      <h2>本月剩餘查詢次數<span class="sample">範例</span></h2>
-      <div class="big">214<small> / 250 次</small></div>
-      <div class="bar"><i></i></div>
-      <p>每日固定查詢 2 航線 × 3 市場，31 天共 186 次；剩餘額度留給點查訂票選項、幣別驗證與重試。用完就停，不超支。</p>
+      <h2>SerpApi 本週期用量</h2>
+      <div class="big" id="quotaBig">—<small> / 硬上限 230 次</small></div>
+      <div class="bar"><i id="quotaBar" style="width:0%"></i></div>
+      <p id="quotaNote">用量以 SerpApi 帳戶實際用量為準，依帳單週期重置（不是每月 1 號）。每日 08:30（台灣時間）查 2 航線 × 3 市場 = 6 次；每月上限 250、硬上限 230，接近硬上限自動停查。</p>
     </div>
   </aside>
 
   <!-- 中間 -->
   <section aria-label="航線地圖與登機證卡片">
     <div class="map-wrap">
-      <div class="map-tag">追蹤航線・範例</div>
-      <svg viewBox="0 0 900 420" role="img" aria-label="世界地圖範例，標出 TPE 到 NRT 與 TPE 到 BKK 兩條航線">
+      <div class="map-tag">追蹤航線</div>
+      <svg viewBox="0 0 900 420" role="img" aria-label="世界地圖，標出追蹤航線">
         <!-- 簡化大陸輪廓（樣稿示意） -->
         <path class="land" d="M60 90 L210 60 L300 95 L285 170 L220 230 L170 300 L140 240 L95 190 L55 150 Z"/>
         <path class="land" d="M400 80 L560 55 L700 80 L760 140 L720 230 L640 300 L580 240 L520 260 L470 200 L410 160 Z"/>
         <path class="land" d="M690 300 L790 285 L840 330 L800 385 L715 375 Z"/>
         <path class="land" d="M330 180 L410 175 L440 250 L400 330 L355 300 L330 240 Z"/>
         <!-- 航線弧線 -->
-        <path id="arc-NRT" class="arc green" d="M640 205 Q700 120 758 150"/>
-        <path id="arc-BKK" class="arc" d="M640 205 Q585 235 552 262"/>
+        <path id="arc-TPE-NRT" class="arc" d="M640 205 Q700 120 758 150"/>
+        <path id="arc-TPE-BKK" class="arc" d="M640 205 Q585 235 552 262"/>
         <circle class="dot" cx="640" cy="205" r="5"/>
-        <circle class="dot green" cx="758" cy="150" r="5"/>
+        <circle class="dot" cx="758" cy="150" r="5"/>
         <circle class="dot" cx="552" cy="262" r="5"/>
         <text class="map-label" x="600" y="232">TPE</text>
         <text class="map-label" x="742" y="132">NRT</text>
@@ -183,100 +186,152 @@
 
   <!-- 右欄 -->
   <aside class="panel" aria-label="價格走勢與市場比價">
-    <h2>價格走勢・三市場比價<span class="sample">範例</span></h2>
+    <h2>價格走勢・各市場最低價</h2>
     <div class="target-line">
       <span class="route" id="detailRoute">TPE → NRT</span>
       <span class="target">目標價 <b id="detailTarget">NT$9,000</b></span>
     </div>
-    <svg class="chart" viewBox="0 0 320 170" role="img" aria-label="價格走勢圖範例">
+    <svg class="chart" viewBox="0 0 320 170" role="img" aria-label="價格走勢圖">
       <line class="target-dash" id="targetLine" x1="34" x2="308" y1="118" y2="118"/>
-      <text class="axis" id="targetLabel" x="36" y="112">目標價（範例）</text>
+      <text class="axis" id="targetLabel" x="36" y="112">目標價</text>
       <polyline class="trend down-trend" id="trendLine" points=""/>
-      <text class="axis" x="34" y="164">30 天前</text>
+      <text class="axis" x="34" y="164" id="chartStart">歷史</text>
       <text class="axis" x="272" y="164">今天</text>
     </svg>
-    <table aria-label="三個市場比價表（範例）">
+    <table aria-label="各市場最低價表">
       <thead><tr><th>市場</th><th class="num">價格（TWD）</th><th class="num">與目標價</th></tr></thead>
       <tbody id="marketRows"></tbody>
     </table>
     <p class="note" id="detailNote"></p>
-    <p class="note">訂票選項採「<b>點了才查</b>」：查之前會先提示用掉幾次額度。三市場先試 <b>currency=TWD</b> 直接取台幣價；與當地幣別落差明顯時會另外告知。</p>
+    <p class="note">三市場統一以 <b>currency=TWD</b> 查詢、只變換市場（gl=tw/jp/th）。表上是<b>各市場最低價</b>，不同市場可能是不同航班，不是同一班機比價。訂票按鈕連到 Google Flights，不另外查訂票選項、不花額度。</p>
+    <p class="note" id="bookingWrap"></p>
   </aside>
 </main>
 
 <footer>
-  第一階段只做畫面，全部資料為範例，尚未接 SerpApi 查價、未設定時追蹤。
-  第二階段：新增航線後用 SerpApi google_flights 以 gl=tw／jp／th 查價；
-  第三階段：每天查一次、存歷史價格、低於目標價通知。查不到就顯示錯誤，不編造價格。
+  每天台灣時間 08:30（UTC 00:30）由 GitHub Actions 查價一次，結果寫入資料檔，本頁只讀資料檔顯示，不即時查價。
+  價格為查詢當下來回票總價（1 位成人、經濟艙），不保證最低價、鎖價或一定買得到；結帳金額可能因匯率、稅費、行李與付款方式不同。
+  查不到就顯示錯誤或資料過期，不編造價格。通知（低於目標價、到硬上限）目前只顯示在本頁狀態，推播通知留到第三階段。
 </footer>
 
 <script>
-const routes = [
-  { id:"NRT", from:"TPE", to:"NRT", city:"台北桃園 → 東京成田", dates:"範例 2027-03-05 ～ 03-09",
-    airline:"範例航空", stops:"直飛", duration:"3 小時 35 分", price:8680, target:9000, delta:-420,
-    history:[11200,10900,11150,10600,10400,10100,9900,9750,9600,9450,9300,9150,9020,8840,8680],
-    markets:[["台灣 tw",8680],["日本 jp",8890],["泰國 th",9120]] },
-  { id:"BKK", from:"TPE", to:"BKK", city:"台北桃園 → 曼谷", dates:"範例 2027-04-10 ～ 04-14",
-    airline:"範例航空", stops:"直飛", duration:"3 小時 55 分", price:6120, target:5500, delta:260,
-    history:[5400,5520,5480,5610,5700,5650,5780,5850,5800,5920,5980,6050,6010,6080,6120],
-    markets:[["台灣 tw",6120],["日本 jp",6340],["泰國 th",5980]] }
-];
-const fmt = n => "NT$" + n.toLocaleString("zh-TW");
-let selected = "NRT";
+const fmt = n => n==null ? "—" : "NT$" + Number(n).toLocaleString("zh-TW");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let DATA = null, routes = [], selected = null;
 
+function isStale(){
+  if(!DATA || !DATA.last_success_at) return true;
+  const t = Date.parse(DATA.last_success_at.replace(" (Asia/Taipei)","").replace(" ","T") + "+08:00");
+  return isNaN(t) || (Date.now() - t > 36*3600*1000);
+}
+function bestOf(r){ return r.best_price ?? null; }
+function deltaOf(r){
+  const h = r.history || [];
+  if(h.length < 2) return null;
+  return h[h.length-1].price - h[h.length-2].price;
+}
+function renderStatus(){
+  const b = document.getElementById("statusBanner");
+  const stale = isStale();
+  let msg = "", color = "var(--amber)";
+  if(!DATA){ msg = "資料檔載入失敗，無法顯示價格。"; color = "var(--red)"; }
+  else if(DATA.status === "waiting_for_secret"){ msg = "尚未查價：" + DATA.message; }
+  else if(DATA.status === "quota_hard_cap" || DATA.status === "manual_quota_cap"){ msg = "已停查：" + DATA.message; color = "var(--red)"; }
+  else if(stale){ msg = "資料過期：最後成功查價 " + (DATA.last_success_at || "無") + "。以下為上次價格，可能已變動。"; color = "var(--red)"; }
+  else { msg = "最後查價：" + DATA.last_success_at + "（每天 08:30 更新）"; color = "var(--green)"; }
+  b.innerHTML = `<div style="border:1px solid ${color};color:${color};border-radius:10px;padding:10px 14px;font-size:14px">${esc(msg)}</div>`;
+  document.getElementById("freshness").textContent = stale ? "資料過期" : "資料為最近一次查價";
+  const acc = DATA && DATA.account;
+  if(acc && acc.this_month_usage != null){
+    document.getElementById("quotaBig").innerHTML = `${acc.this_month_usage}<small> / 硬上限 ${DATA.hard_cap} 次</small>`;
+    document.getElementById("quotaBar").style.width = Math.min(100, acc.this_month_usage / DATA.hard_cap * 100) + "%";
+    document.getElementById("quotaNote").textContent =
+      `SerpApi 帳戶實際用量（方案每月 ${acc.searches_per_month ?? "—"} 次，剩 ${acc.plan_searches_left ?? "—"} 次），` +
+      `依帳單週期重置，重置日 ${acc.plan_renewal_date || "未知"}（不是每月 1 號）。` +
+      `每日 08:30 查 6 次；硬上限 ${DATA.hard_cap} 次，接近就自動停查，不超支、不自動升級。`;
+  }
+}
 function renderList(){
-  document.getElementById("routeList").innerHTML = routes.map(r => `
-    <button class="route-item ${r.id===selected?'active':''}" data-route="${r.id}">
-      <span class="codes">${r.from} <span class="arrow">→</span> ${r.to}</span>
-      <span class="meta"><span class="price">${fmt(r.price)}（範例）</span>
-      <span class="${r.delta<0?'down':'up'}">${r.delta<0?'▼':'▲'} ${Math.abs(r.delta).toLocaleString()}</span></span>
-    </button>`).join("");
+  document.getElementById("routeList").innerHTML = routes.map(r => {
+    const d = deltaOf(r);
+    return `<button class="route-item ${r.id===selected?'active':''}" data-route="${esc(r.id)}">
+      <span class="codes">${esc(r.from)} <span class="arrow">→</span> ${esc(r.to)}</span>
+      <span class="meta"><span class="price">${r.expired ? "已過期停查" : fmt(bestOf(r))}</span>
+      <span class="${d==null?'':(d<0?'down':'up')}">${d==null?'':(d<0?'▼':'▲')+' '+Math.abs(d).toLocaleString()}</span></span>
+    </button>`;
+  }).join("");
 }
 function renderCards(){
-  document.getElementById("cards").innerHTML = routes.map(r => `
-    <button class="ticket ${r.price<=r.target?'deal':''} ${r.id===selected?'active':''}" data-route="${r.id}">
-      ${r.price<=r.target ? '<span class="stamp">可以買了</span>' : ''}
+  const stale = isStale();
+  document.getElementById("cards").innerHTML = routes.map(r => {
+    const price = bestOf(r), d = deltaOf(r);
+    const deal = price != null && price <= r.target && !stale && !r.expired;
+    const best = r.best_market ? (r.markets || {})[r.best_market] : null;
+    return `<button class="ticket ${deal?'deal':''} ${r.id===selected?'active':''}" data-route="${esc(r.id)}">
+      ${deal ? '<span class="stamp">可以買了</span>' : ''}
       <span class="body">
-        <span class="codes">${r.from} <span class="arrow">→</span> ${r.to}</span>
-        <span class="city" style="display:block">${r.city}・範例</span>
+        <span class="codes">${esc(r.from)} <span class="arrow">→</span> ${esc(r.to)}</span>
+        <span class="city" style="display:block">${esc(r.city || "")}${r.expired ? "・日期已過期，自動停查" : ""}${stale && price!=null ? "・資料過期" : ""}</span>
         <span class="facts">
-          <span>日期<b>${r.dates}</b></span>
-          <span>航空公司<b>${r.airline}</b></span>
-          <span>轉機<b>${r.stops}</b></span>
-          <span>飛行時間<b>${r.duration}</b></span>
+          <span>日期<b>${esc(r.outbound_date)} ～ ${esc(r.return_date)}</b></span>
+          <span>最便宜市場<b>${esc(r.best_market || "—")}</b></span>
+          <span>航空公司<b>${esc(best && best.airlines ? best.airlines.join("、") : "—")}</b></span>
+          <span>轉機<b>${best ? (best.stops===0 ? "直飛" : best.stops + " 次") : "—"}</b></span>
+          <span>飛行時間<b>${best && best.total_duration_min ? Math.floor(best.total_duration_min/60) + " 小時 " + (best.total_duration_min%60) + " 分" : "—"}</b></span>
         </span>
       </span>
       <span class="stub">
-        <span class="cap">目前價格・範例</span>
-        <span class="amount" data-amount="${r.id}">${fmt(r.price)}</span>
-        <span class="delta ${r.delta<0?'down':'up'}">${r.delta<0?'▼ 降':'▲ 漲'} ${Math.abs(r.delta).toLocaleString()}</span>
+        <span class="cap">${price==null ? "尚未查價" : "各市場最低價"}</span>
+        <span class="amount">${fmt(price)}</span>
+        <span class="delta ${d==null?'':(d<0?'down':'up')}">${d==null?'':(d<0?'▼ 降':'▲ 漲')+' '+Math.abs(d).toLocaleString()}</span>
         <span class="cap" style="margin-top:8px">目標 ${fmt(r.target)}</span>
       </span>
-    </button>`).join("");
+    </button>`;
+  }).join("");
 }
 function renderDetail(){
-  const r = routes.find(x => x.id===selected);
+  const r = routes.find(x => x.id === selected);
+  if(!r) return;
   document.getElementById("detailRoute").textContent = `${r.from} → ${r.to}`;
   document.getElementById("detailTarget").textContent = fmt(r.target);
-  const min = Math.min(...r.history, r.target) * 0.96;
-  const max = Math.max(...r.history, r.target) * 1.03;
-  const X = i => 34 + i * (274 / (r.history.length - 1));
-  const Y = v => 140 - (v - min) / (max - min) * 118;
+  const hist = (r.history || []).map(h => h.price);
   const line = document.getElementById("trendLine");
-  line.setAttribute("points", r.history.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" "));
-  line.classList.toggle("down-trend", r.history[r.history.length-1] < r.history[0]);
-  const ty = Y(r.target);
-  const tl = document.getElementById("targetLine");
-  tl.setAttribute("y1", ty); tl.setAttribute("y2", ty);
-  document.getElementById("targetLabel").setAttribute("y", ty - 6);
-  const best = Math.min(...r.markets.map(m=>m[1]));
-  document.getElementById("marketRows").innerHTML = r.markets.map(([name,price]) => `
-    <tr class="${price===best?'best':''}"><td>${name}（範例）</td>
-    <td class="num">${fmt(price)}</td>
-    <td class="num ${price<=r.target?'down':'up'}">${price<=r.target?'低':'高'} ${Math.abs(price-r.target).toLocaleString()}</td></tr>`).join("");
-  document.getElementById("detailNote").innerHTML = r.price <= r.target
-    ? `範例判讀：目前 <b>${fmt(r.price)}</b>，已低於目標價 ${fmt(r.target)}，可以考慮下手；訂票選項點了才查，會先提示額度。`
-    : `範例判讀：目前 <b>${fmt(r.price)}</b>，還高於目標價 ${fmt(r.target)}，先繼續追蹤，不用急。`;
+  if(hist.length >= 2){
+    const min = Math.min(...hist, r.target) * 0.96, max = Math.max(...hist, r.target) * 1.03;
+    const X = i => 34 + i * (274 / (hist.length - 1));
+    const Y = v => 140 - (v - min) / (max - min) * 118;
+    line.setAttribute("points", hist.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" "));
+    line.classList.toggle("down-trend", hist[hist.length-1] < hist[0]);
+    const ty = Y(r.target), tl = document.getElementById("targetLine");
+    tl.setAttribute("y1", ty); tl.setAttribute("y2", ty);
+    document.getElementById("targetLabel").setAttribute("y", ty - 6);
+    document.getElementById("chartStart").textContent = r.history[0].date;
+  } else {
+    line.setAttribute("points", "");
+    document.getElementById("chartStart").textContent = hist.length ? "只有 1 天資料" : "尚無歷史資料";
+  }
+  const names = {tw:"台灣 tw", jp:"日本 jp", th:"泰國 th"};
+  const priced = Object.values(r.markets || {}).map(m => m.price).filter(v => v != null);
+  const best = priced.length ? Math.min(...priced) : null;
+  document.getElementById("marketRows").innerHTML = ["tw","jp","th"].map(m => {
+    const v = (r.markets || {})[m];
+    if(!v || v.price == null)
+      return `<tr><td>${names[m]}</td><td class="num">—</td><td class="num">${esc(v && v.error ? v.error : "尚未查價")}</td></tr>`;
+    return `<tr class="${v.price===best?'best':''}"><td>${names[m]}</td>
+      <td class="num">${fmt(v.price)}</td>
+      <td class="num ${v.price<=r.target?'down':'up'}">${v.price<=r.target?'低':'高'} ${Math.abs(v.price-r.target).toLocaleString()}</td></tr>`;
+  }).join("");
+  const price = bestOf(r);
+  document.getElementById("detailNote").innerHTML = r.expired
+    ? "這條航線日期已過期，已自動停查，不再花額度。改 config/routes.json 的日期後隔天排程恢復。"
+    : price == null ? "尚無查價結果。排程每天 08:30 查一次；查不到會顯示錯誤，不用範例價格充數。"
+    : price <= r.target
+      ? `目前各市場最低 <b>${fmt(price)}</b>（${esc(r.best_market)} 市場），已低於目標價 ${fmt(r.target)}。通知目前只顯示在本頁，推播留到第三階段。`
+      : `目前各市場最低 <b>${fmt(price)}</b>（${esc(r.best_market)} 市場），還高於目標價 ${fmt(r.target)}，繼續追蹤。`;
+  const bestEntry = r.best_market ? (r.markets || {})[r.best_market] : null;
+  document.getElementById("bookingWrap").innerHTML = bestEntry && bestEntry.google_flights_url
+    ? `<a href="${esc(bestEntry.google_flights_url)}" target="_blank" rel="noopener" style="color:var(--amber);font-weight:700">到 Google Flights 看這班並訂票 →</a><br>查價時間：${esc(bestEntry.checked_at || "")}`
+    : "訂票連結會在第一次成功查價後出現（連到 Google Flights）。";
 }
 function select(id){
   selected = id;
@@ -286,24 +341,43 @@ function select(id){
 function bindHover(){
   document.querySelectorAll("[data-route]").forEach(el => {
     el.addEventListener("click", () => select(el.dataset.route));
-    el.addEventListener("mouseenter", () =>
-      document.getElementById("arc-" + el.dataset.route)?.classList.add("hot"));
+    el.addEventListener("mouseenter", () => document.getElementById("arc-" + el.dataset.route)?.classList.add("hot"));
     el.addEventListener("mouseleave", () => {
-      if (el.dataset.route !== selected)
-        document.getElementById("arc-" + el.dataset.route)?.classList.remove("hot");
+      if(el.dataset.route !== selected) document.getElementById("arc-" + el.dataset.route)?.classList.remove("hot");
     });
   });
 }
 document.getElementById("addForm").addEventListener("submit", e => {
   e.preventDefault();
-  alert("第一階段是視覺樣稿，新增航線會在第二階段接上查價後啟用。（範例）");
+  const from = document.getElementById("from").value.trim().toUpperCase() || "TPE";
+  const to = document.getElementById("to").value.trim().toUpperCase();
+  const depart = document.getElementById("depart").value;
+  const ret = document.getElementById("ret").value;
+  const target = Number(document.getElementById("target").value);
+  if(!to || !depart || !ret || !target){
+    document.getElementById("snippet").textContent = "請填目的地、去回程日期與目標價。";
+    return;
+  }
+  const snippet = {id: from + "-" + to, from, to, city: from + " → " + to,
+    outbound_date: depart, return_date: ret, target};
+  document.getElementById("snippet").textContent =
+    "把這段加進 config/routes.json 的 routes 陣列並 push，隔天 08:30 生效：\n" +
+    JSON.stringify(snippet, null, 2);
 });
 function tick(){
   document.getElementById("clock").textContent =
     new Date().toLocaleTimeString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"});
 }
 setInterval(tick,1000); tick();
-select("NRT");
+fetch("data/prices.json?t=" + Date.now())
+  .then(r => { if(!r.ok) throw new Error(r.status); return r.json(); })
+  .then(data => {
+    DATA = data; routes = data.routes || [];
+    selected = routes.length ? routes[0].id : null;
+    renderStatus();
+    if(selected) select(selected);
+  })
+  .catch(() => { DATA = null; renderStatus(); });
 </script>
 </body>
 </html>

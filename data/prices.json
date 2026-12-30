@@ -1,0 +1,41 @@
+{
+  "status": "waiting_for_secret",
+  "message": "尚未設定 SERPAPI_KEY secret，未查價、未用額度。",
+  "generated_at": "2026-12-30 15:46:39 (Asia/Taipei)",
+  "last_success_at": null,
+  "currency": "TWD",
+  "currency_rule": "三市場統一以 currency=TWD 查詢，只變換 gl 市場；顯示的是各市場最低價，不同市場可能是不同航班，不是同一班機比價。",
+  "hard_cap": 230,
+  "account": null,
+  "counters": null,
+  "routes": [
+    {
+      "city": "台北桃園 → 東京成田",
+      "from": "TPE",
+      "id": "TPE-NRT",
+      "outbound_date": "2027-03-05",
+      "return_date": "2027-03-09",
+      "target": 9000,
+      "to": "NRT",
+      "markets": {},
+      "best_price": null,
+      "best_market": null,
+      "history": [],
+      "expired": false
+    },
+    {
+      "city": "台北桃園 → 曼谷",
+      "from": "TPE",
+      "id": "TPE-BKK",
+      "outbound_date": "2027-04-10",
+      "return_date": "2027-04-14",
+      "target": 5500,
+      "to": "BKK",
+      "markets": {},
+      "best_price": null,
+      "best_market": null,
+      "history": [],
+      "expired": false
+    }
+  ]
+}
