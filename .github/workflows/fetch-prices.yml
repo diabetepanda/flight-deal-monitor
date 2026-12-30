@@ -1,0 +1,48 @@
+name: Fetch flight prices
+
+on:
+  schedule:
+    # 00:30 UTC = 08:30 Asia/Taipei (UTC+8), every day
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-prices
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run fake-data tests
+        run: python -m unittest discover -s tests -v
+      - name: Fetch prices
+        id: fetch
+        env:
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          TRIGGER: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'schedule' }}
+        run: python scripts/fetch_prices.py
+        continue-on-error: true
+      - name: Commit updated data
+        run: |
+          if git diff --quiet -- data/prices.json; then
+            echo "No data change."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/prices.json
+            git commit -m "更新機票價格資料"
+            git push
+          fi
+      - name: Fail job if fetch failed
+        if: steps.fetch.outcome == 'failure'
+        run: |
+          echo "Fetch step failed; see data/prices.json status and the fetch log above."
+          exit 1
